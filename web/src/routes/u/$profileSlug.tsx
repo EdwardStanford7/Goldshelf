@@ -1,3 +1,4 @@
+import { WindowedEntryGrid } from "@/components/ui/WindowedEntryGrid";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
@@ -960,8 +961,11 @@ function PublicCategory({
                 ) : null}
             </div>
             {entries.length > 0 ? (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))]">
-                    {entries.map((entry) => (
+                <WindowedEntryGrid
+                    items={entries}
+                    layoutKey={showPercentiles}
+                    className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))]"
+                    renderItem={(entry) => (
                         <PublicEntryCard
                             entry={entry}
                             key={entry.id}
@@ -969,8 +973,8 @@ function PublicCategory({
                             showPercentiles={showPercentiles}
                             usePrivateImages={usePrivateImages}
                         />
-                    ))}
-                </div>
+                    )}
+                />
             ) : (
                 <EmptyState compact icon={ListOrdered} title="Empty shelf">
                     Nothing has been ranked here yet.
@@ -1000,6 +1004,7 @@ function PublicEntryCard({
             className={`group relative grid min-w-0 overflow-hidden rounded-xl border bg-card shadow-panel transition-transform duration-100 ease-out motion-safe:hover:-translate-y-px ${isPodium ? "border-gold/50" : "border-border"
                 }`}
             title={`#${position} of ${listSize} · ${percentileLabel} percentile`}
+            data-entry-id={entry.id}
         >
             <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-primary/[0.035] opacity-0 transition-opacity duration-100 motion-safe:group-hover:opacity-100" />
             <PublicEntryPoster entry={entry} usePrivateImages={usePrivateImages} />

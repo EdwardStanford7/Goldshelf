@@ -140,3 +140,29 @@ Image cleanup first marks an unreferenced asset for deletion. Database fences pr
 Import requests commit their JSON inserts atomically. Larger UI operations report completed chunks and allow retries that skip duplicates. SQLite integration tests exercise the actual migrations, revision guards, image fences and undo behavior; Playwright covers multi-tab recovery and local-cache reuse.
 
 The patches for Radix Slot 1.2.3 and Select 2.2.6 memoize composed refs and their callbacks. Without them, ordinary parent renders detach and reattach unchanged controls, which can trigger React update loops. Keep these patches until an upstream upgrade passes `e2e/slot-refs.spec.ts`; those tests exercise the installed dependencies directly. After changing patches, run `pnpm install` to apply them to the local dependencies.
+
+## Rendering and images
+
+Shelves above 80 entries mount only nearby rows through `WindowedEntryGrid`. All entry data stays in the existing per-account cache; scrolling does not query D1. Resize observers measure the responsive column count and row heights. Dragged, focused, and highlighted entries stay mounted. Keep the same card keys and the full list of IDs in `SortableContext`; scroll-to-entry actions use `scrollToId` to reach an unmounted row.
+
+Public image routes use `private, no-cache` and ETags: every reuse rechecks the current audience/block rules before returning a 304. The raw object cache remains internal to the Worker. Never return a 304 before authorization or mark these responses publicly cacheable. New poster uploads use 380×475 WebP images; the server still validates the actual binary signature.
+
+### Existing-image WebP migration
+
+The operator tool uses Wrangler credentials and a local Playwright Chromium installation (`pnpm exec playwright install chromium`). Start with a read-only preview:
+
+```sh
+pnpm images:webp --remote --limit 100 --report /tmp/goldshelf-webp-preview.json
+```
+
+It reads PNG/JPEG objects, preserves their dimensions and transparency, and estimates WebP savings. WebP/AVIF and animated formats are skipped, as are corrupt images and conversions saving less than 5%. A preview never uploads images or updates database rows. Use `--after OBJECT_KEY` from the report's last row to inspect the next page.
+
+After reviewing the preview, explicitly apply a bounded batch:
+
+```sh
+pnpm images:webp --remote --apply --limit 100 --report /tmp/goldshelf-webp-applied.json
+```
+
+Each replacement is content-addressed, uploaded, and checked before one atomic D1 batch switches references across entries, queue rows, and profile photos. The batch advances affected users' cache revisions and updates the latest valid Undo, including queued-image references. Active ranking/repair progress and matchup tokens are preserved. Concurrent edits reject that object's reference changes; rerun to retry. Original objects are retained and existing cleanup rules apply. No schema migration is required.
+
+Rerun the apply command to continue: converted objects are no longer selected. `--local` targets the local bindings instead; `--persist-to PATH` selects their Wrangler v3 storage directory. `--quality` defaults to 0.86. `--concurrency` defaults to 4 (maximum 8) and overlaps image transfers and encoding while keeping reference commits serial. Objects with no useful savings or unsupported/corrupt bytes remain candidates, so use `--after` to move beyond a page of skipped objects. Production conversion is an explicit operator action, separate from deploying the app.

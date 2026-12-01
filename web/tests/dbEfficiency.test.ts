@@ -13,6 +13,7 @@ import { readSharedShelf } from "../src/server/stores/sharedShelfStore";
 import { releaseImageReferences } from "../src/server/lib/imageAssets";
 import { pruneSessionPayloadsStatement } from "../src/server/lib/sessionRetention";
 import { withVersionedDb, versionedDb } from "../src/server/lib/versionedDb";
+import { readBinarySessionView, readMatchupEntries } from "../src/server/stores/matchupViewStore";
 
 const fixtures: ReturnType<typeof sqliteD1>[] = [];
 function fixture() {
@@ -26,6 +27,25 @@ function addEntries(f: ReturnType<typeof sqliteD1>, count: number) {
 }
 
 describe("database work and invariants", () => {
+    it("loads a complete committed matchup in one query, including bubble-repair display pairs", async () => {
+        const f = fixture(); addEntries(f, 5);
+        f.sqlite.exec(`INSERT INTO ranking_sessions(id,user_id,category_id,subject_entry_id,source,lower_bound,upper_bound,
+          pivot_entry_id,pivot_rank_position,status,created_at)
+          VALUES('session','user','category','e0','rerank_entry',0,4,'e2',2,'active',1)`);
+        const view = await readBinarySessionView("user", "session");
+        expect(view?.subject.id).toBe("e0");
+        expect(view?.opponent.id).toBe("e2");
+        expect(f.queries).toHaveLength(1);
+        f.sqlite.prepare("UPDATE ranking_sessions SET phase='bubble_repair',operation_state=? WHERE id='session'")
+            .run(JSON.stringify({ bubbleRepair: { currentComparison: { entryAId: "e3", entryBId: "e4" } } }));
+        const bubble = await readBinarySessionView("user", "session");
+        expect(bubble?.subject.id).toBe("e3");
+        expect(bubble?.opponent.id).toBe("e4");
+        expect(await readBinarySessionView("another-user", "session")).toBeNull();
+        expect(await readMatchupEntries("another-user", "category", "e0", "e2")).toBeNull();
+        f.sqlite.exec("UPDATE entries SET status='deleted' WHERE id='e4'");
+        expect(await readBinarySessionView("user", "session")).toBeNull();
+    });
     it("locates a binary pivot with one rank-index lookup", async () => {
         const f = fixture(); addEntries(f, 1000);
         expect((await getActiveEntryAtRank("user", "category", 711))?.id).toBe("e711");

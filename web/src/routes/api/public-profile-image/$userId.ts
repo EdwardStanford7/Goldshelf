@@ -19,6 +19,6 @@ export const Route = createFileRoute("/api/public-profile-image/$userId")({
                     AND followed_user_id = ? AND status IN ('pending', 'accepted')))`
         ).bind(params.userId, viewerUserId, viewerUserId, viewerUserId, viewerUserId, viewerUserId));
         if (!hasStoredImage(user?.image ?? null)) return new Response("Not found", { status: 404 });
-        return await storedImageResponse(user!.image!, "no-store") ?? new Response("Not found", { status: 404 });
+        return await storedImageResponse(user!.image!, "private, no-cache", "image/jpeg", request) ?? new Response("Not found", { status: 404 });
     } } }
 });

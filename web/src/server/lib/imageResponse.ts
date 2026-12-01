@@ -34,7 +34,8 @@ async function cacheImage(imageKey: string, response: Response) {
 export async function storedImageResponse(
     imageKey: string,
     clientCacheControl: string,
-    fallbackContentType = "image/jpeg"
+    fallbackContentType = "image/jpeg",
+    request?: Request
 ) {
     let cached = await readCachedImage(imageKey);
     if (!cached) {
@@ -57,6 +58,14 @@ export async function storedImageResponse(
 
     const headers = new Headers(cached.headers);
     headers.set("cache-control", clientCacheControl);
+    if (request) {
+        // Callers must authorize before reaching this function, even for 304s.
+        headers.set("vary", "Cookie");
+        const etag = headers.get("etag");
+        const matches = request.headers.get("if-none-match")?.split(",")
+            .some((value) => value.trim() === "*" || value.trim().replace(/^W\//, "") === etag?.replace(/^W\//, ""));
+        if (etag && matches) return new Response(null, { status: 304, headers });
+    }
     return new Response(cached.body, {
         headers,
         status: cached.status,

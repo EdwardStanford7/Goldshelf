@@ -135,8 +135,8 @@ export function imageElementToPosterBlob(image: HTMLImageElement) {
 
                     resolve(posterBlob);
                 },
-                "image/jpeg",
-                0.9
+                "image/webp",
+                0.86
             );
         } catch (error) {
             reject(error);

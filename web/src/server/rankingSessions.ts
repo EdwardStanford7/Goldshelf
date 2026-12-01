@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import {
     advanceBubbleRepairState,
     chooseBinaryPivot,
-    rankingDisplayPhase,
     startBubbleRepairState
 } from "@/lib/ranking";
 import type {
@@ -17,7 +16,7 @@ import { hasStoredImage } from "@/lib/images";
 import { all, assertOwned, first, getDb, newId, now, runBatches } from "@/server/lib/db";
 import { releaseImageReference } from "@/server/lib/imageAssets";
 import { authMiddleware } from "@/server/middleware/auth";
-import { getOwnedCategory } from "./stores/categoryStore";
+import { readBinarySessionView } from "./stores/matchupViewStore";
 import {
     getNextActiveRankPosition,
     getActiveEntryAtRank,
@@ -34,7 +33,6 @@ import {
     type RankingOperationStateEnvelope,
     addCachedComparison,
     clampInsertionIndex,
-    normalizeOperationKind,
     parseRankingOperationState,
     serializeRankingOperationState
 } from "./engine/rankingState";
@@ -50,62 +48,6 @@ import {
     submitLocalRepairWinner
 } from "./engine/rankingSessions";
 
-async function readBinarySessionView(userId: string, sessionId: string): Promise<BinarySessionView | null> {
-    const db = getDb();
-    const session = await first<SessionRow & { has_undo: number }>(
-        db
-            .prepare(
-                `SELECT id, user_id, category_id, subject_entry_id, source, lower_bound,
-                upper_bound, pivot_entry_id, pivot_rank_position, from_category_id,
-                final_rank_position, created_at, comparison_count, phase,
-                operation_kind, secondary_entry_id, secondary_original_rank_position,
-                operation_state, undo_state IS NOT NULL AS has_undo, matchup_version
-         FROM ranking_sessions
-         WHERE id = ? AND user_id = ? AND status = 'active'`
-            )
-            .bind(sessionId, userId)
-    );
-
-    if (!session?.pivot_entry_id) {
-        return null;
-    }
-
-    const operationState = parseRankingOperationState(session.operation_state);
-    const repairComparison = session.phase === "bubble_repair"
-        ? operationState.bubbleRepair?.currentComparison ?? null
-        : null;
-    const activeComparison = repairComparison;
-    const category = await getOwnedCategory(userId, session.category_id);
-    const subject = await getOwnedEntry(
-        userId,
-        activeComparison?.entryAId ?? session.subject_entry_id
-    );
-    const opponent = await getOwnedEntry(
-        userId,
-        activeComparison?.entryBId ?? session.pivot_entry_id
-    );
-
-    if (!category || !subject || !opponent) {
-        return null;
-    }
-
-    return {
-        version: session.matchup_version,
-        id: session.id,
-        categoryId: session.category_id,
-        categoryName: category.name,
-        source: session.source,
-        operationKind: normalizeOperationKind(session.operation_kind),
-        phase: rankingDisplayPhase(session.phase, operationState.bubbleRepair?.stage ?? null),
-        subject,
-        opponent,
-        lowerBound: session.lower_bound,
-        upperBound: session.upper_bound,
-        comparisonCount: session.comparison_count ?? 0,
-        queuedEntryId: operationState.queuedEntryId,
-        canUndoLastMatch: Boolean(session.has_undo)
-    };
-}
 
 async function binaryResultWithView<T extends { kind: string; sessionId: string }>(userId: string, result: T) {
     return { ...result, session: result.kind === "session" ? await readBinarySessionView(userId, result.sessionId) : null };

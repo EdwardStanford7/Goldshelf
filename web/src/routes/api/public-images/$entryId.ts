@@ -22,6 +22,6 @@ export const Route = createFileRoute("/api/public-images/$entryId")({
                     SELECT 1 FROM user_follows WHERE follower_user_id = ? AND followed_user_id = entries.user_id AND status = 'accepted'))`
         ).bind(params.entryId, viewerUserId, viewerUserId, viewerUserId, viewerUserId, viewerUserId, viewerUserId));
         if (!hasStoredImage(entry?.image_key ?? null)) return new Response("Not found", { status: 404 });
-        return await storedImageResponse(entry!.image_key!, "no-store") ?? new Response("Not found", { status: 404 });
+        return await storedImageResponse(entry!.image_key!, "private, no-cache", "image/jpeg", request) ?? new Response("Not found", { status: 404 });
     } } }
 });

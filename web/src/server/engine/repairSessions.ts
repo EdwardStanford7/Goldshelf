@@ -1,3 +1,4 @@
+import { readMatchupEntries } from "@/server/stores/matchupViewStore";
 import {
     REPAIR_ADJACENT_GAP_THRESHOLD,
     addRecentRepairPair,
@@ -21,7 +22,6 @@ import { all, assertOwned, first, getDb, newId, now } from "@/server/lib/db";
 import { claimActiveOperationStatement } from "@/server/lib/activeOperation";
 import { getOwnedCategory } from "@/server/stores/categoryStore";
 import {
-    getOwnedEntry,
     listActiveEntries,
     rewriteCategoryOrderStatements
 } from "@/server/stores/entryStore";
@@ -122,23 +122,19 @@ export async function getRepairSessionView(
         return null;
     }
 
-    const category = await getOwnedCategory(userId, row.active_category_id);
-    const subject = await getOwnedEntry(userId, row.entry_a_id);
-    const opponent = await getOwnedEntry(userId, row.entry_b_id);
-    if (!category || !subject || !opponent) {
-        return null;
-    }
+    const entries = await readMatchupEntries(userId, row.active_category_id, row.entry_a_id, row.entry_b_id);
+    if (!entries) return null;
 
     return {
         id: row.id,
         scope: row.scope,
         scopeCategoryId: row.scope_category_id,
-        categoryId: category.id,
-        categoryName: category.name,
+        categoryId: row.active_category_id,
+        categoryName: entries.categoryName,
         phase: row.phase,
         strategy: row.strategy,
-        subject,
-        opponent,
+        subject: entries.subject,
+        opponent: entries.opponent,
         comparisonCount: row.comparison_count,
         version: row.matchup_version,
         repairCount: row.repair_count,

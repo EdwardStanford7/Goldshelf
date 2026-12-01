@@ -1,3 +1,4 @@
+import { WindowedEntryGrid } from "@/components/ui/WindowedEntryGrid";
 import type { FormEvent, MouseEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -3027,13 +3028,16 @@ export function Dashboard({
                             items={orderedEntries.map((entry) => entry.id)}
                             strategy={rectSortingStrategy}
                         >
-                            <section
+                            {selectedCategory ? <WindowedEntryGrid
+                                items={orderedEntries}
+                                pinnedIds={[activeEntryId, locatedEntryId]}
+                                scrollToId={locatedEntryId}
+                                layoutKey={activeFlowId ?? desktopWorkspace}
                                 className={`grid min-w-0 gap-3 max-[720px]:grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] max-[720px]:gap-2 ${entryFilterActive
                                     ? "grid-cols-[repeat(auto-fill,minmax(min(100%,clamp(12rem,15vw,15rem)),1fr))]"
                                     : "grid-cols-[repeat(auto-fill,minmax(min(100%,clamp(12rem,15vw,15rem)),1fr))]"
                                     }`}
-                            >
-                                {selectedCategory ? orderedEntries.map((entry) => (
+                                renderItem={(entry) => (
                                     <EntryCard
                                         entry={entry}
                                         categories={dashboard.categories}
@@ -3056,8 +3060,8 @@ export function Dashboard({
                                         onRerank={() => handleRerank(entry.id)}
                                         onSwitch={(targetCategoryId) => handleSwitch(entry.id, targetCategoryId)}
                                     />
-                                )) : null}
-                            </section>
+                                )}
+                            /> : null}
                         </SortableContext>
                         <DragOverlay>
                             {activeEntryId
