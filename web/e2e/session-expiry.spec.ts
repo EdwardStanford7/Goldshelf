@@ -1,6 +1,6 @@
 import { test, expect } from "./base";
 import { BASE_URL } from "./constants";
-import { ACTIVE_RANKING_LABEL, finalizeNewEntryWithoutImage, gotoApp, openDesktopNewEntry, openNewCategoryDialog, seedUsers, signInViaApi, triggerResumeDashboardRefresh } from "./helpers";
+import { activeRanking, finalizeNewEntryWithoutImage, gotoApp, openDesktopNewEntry, openNewCategoryDialog, seedUsers, signInViaApi, triggerResumeDashboardRefresh } from "./helpers";
 
 const USER = {
     email: "expiry@e2e.test",
@@ -70,7 +70,7 @@ test.describe("Session expiry", () => {
         await newEntry.fill("Gamma");
         await newEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
 
         const staleResponse = await page.request.post(`${BASE_URL}/api/test/stale-ranking`, {
             data: { email: "stale-ranking@e2e.test" }
@@ -82,7 +82,7 @@ test.describe("Session expiry", () => {
         await expect(page.getByText("That ranking is no longer active.")).toBeVisible({
             timeout: 15_000
         });
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeHidden();
+        await expect(activeRanking(page)).toBeHidden();
         await expect(page.getByText("#1 Alpha")).toBeVisible();
     });
 });

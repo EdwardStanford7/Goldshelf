@@ -1,6 +1,6 @@
 import { test, expect } from "./base";
 import {
-    ACTIVE_RANKING_LABEL,
+    activeRanking,
     categoryButton,
     chooseCategoryMenuAction,
     chooseEntryMenuAction,
@@ -33,7 +33,7 @@ test.describe("Entry operations", () => {
         await expectRankedEntries(page, ["Arrival", "Dune", "Heat", "Solaris"]);
 
         await chooseEntryMenuAction(page, { rank: 4, name: "Solaris" }, "Rerank");
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await winMatchups(page, "Solaris");
 
         await expectRankedEntries(page, ["Solaris", "Arrival", "Dune", "Heat"]);
@@ -52,9 +52,8 @@ test.describe("Entry operations", () => {
         await expectRankedEntries(page, ["Arrival", "Dune", "Heat", "Solaris"]);
 
         await chooseEntryMenuAction(page, { rank: 2, name: "Dune" }, "Rerank");
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
-        await page.getByRole("button", { name: "Ranking actions" }).click();
-        await page.getByRole("menuitem", { name: "Cancel Rerank" }).click();
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
+        await page.getByRole("button", { name: "Cancel Rerank" }).click();
 
         await expect(page.getByText("Cancelled reranking Dune.")).toBeVisible();
         await expectRankedEntries(page, ["Arrival", "Dune", "Heat", "Solaris"]);
@@ -86,7 +85,7 @@ test.describe("Entry operations", () => {
         await page.getByRole("option", { name: "Books" }).click();
         await page.getByRole("button", { name: "Move", exact: true }).click();
 
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await winMatchups(page, "Heat");
 
         await categoryButton(page, "Books").click();

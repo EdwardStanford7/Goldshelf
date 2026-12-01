@@ -12,7 +12,6 @@ export function BusyOverlay({ label }: { label: string }) {
                 />
                 <div>
                     <strong>{label}</strong>
-                    <p className="m-0 mt-[0.2rem] text-muted-foreground">Keep this tab open.</p>
                 </div>
             </div>
         </div>

@@ -354,13 +354,7 @@ export function Dashboard({
     const canDragReorderCategories = !busy && !activeFlowLocked && !categorySelectionMode && dashboard.categories.length > 1;
     const canCreateCategory = categoryDraftName.trim().length > 0;
     const canCreateEntry = entryDraftName.trim().length > 0;
-    const entryCountSummary = selectedCategoryLoading
-        ? "Loading entries..."
-        : selectedCategory
-        ? entryFilterActive
-            ? `Showing ${displayedEntries.length} of ${selectedCategory.entries.length} entries`
-            : `${displayedEntries.length} entries`
-        : "Create a category to start ranking.";
+
 
     useEffect(() => {
         setEntryCategoryId(selectedCategory?.id ?? "");
@@ -2219,7 +2213,7 @@ export function Dashboard({
                     <SheetHeader>
                         <div className="min-w-0">
                             <SheetTitle>{statsCategory.name} Stats</SheetTitle>
-                            <SheetDescription>
+                            <SheetDescription className="sr-only">
                                 Entry counts by date added.
                             </SheetDescription>
                         </div>
@@ -2260,7 +2254,7 @@ export function Dashboard({
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>New Category</DialogTitle>
-                        <DialogDescription>Create another ranked list.</DialogDescription>
+                        <DialogDescription className="sr-only">Create another ranked list.</DialogDescription>
                     </DialogHeader>
                     <form className="grid min-w-0 gap-4" onSubmit={handleCreateCategory}>
                         <Input
@@ -2490,7 +2484,7 @@ export function Dashboard({
                 >
                     <DialogHeader>
                         <DialogTitle>New Entry</DialogTitle>
-                        <DialogDescription>Add an entry to the selected category.</DialogDescription>
+                        <DialogDescription className="sr-only">Add an entry to the selected category.</DialogDescription>
                     </DialogHeader>
                     <form className="grid min-w-0 gap-3" onSubmit={handleCreateEntryFromDialog}>
                         <Input
@@ -2742,7 +2736,7 @@ export function Dashboard({
                 <DialogContent className="w-[min(30rem,calc(100vw-2rem))]">
                     <DialogHeader>
                         <DialogTitle>Import & export</DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             Bring a spreadsheet into Goldshelf or download a complete backup of your rankings and queue.
                         </DialogDescription>
                     </DialogHeader>
@@ -2846,9 +2840,7 @@ export function Dashboard({
                     </Button>
                     <div className="grid min-w-0 gap-[0.05rem] text-center">
                         <h1 className="m-0 truncate text-[1.08rem] font-bold">{desktopWorkspace === "explore" ? "Explore" : desktopWorkspace === "queue" ? "Queue" : selectedCategory?.name ?? "Categories"}</h1>
-                        <p className="m-0 truncate text-[0.82rem] text-muted-foreground">
-                            {desktopWorkspace === "explore" ? "Community activity" : desktopWorkspace === "queue" ? `${dashboard.queuedEntries.length} queued` : entryCountSummary}
-                        </p>
+                        {desktopWorkspace === "queue" ? <p className="m-0 text-sm text-muted-foreground">{dashboard.queuedEntries.length} queued</p> : null}
                     </div>
                     <Sheet open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
                         <SheetTrigger asChild>
@@ -2905,19 +2897,8 @@ export function Dashboard({
                     data-testid="dashboard-topbar"
                 >
                     <div className="grid max-w-[min(34rem,42vw)] min-w-0 flex-[0_1_auto] gap-1">
-                        <span className="text-xs font-semibold tracking-[0.14em] text-accent-strong uppercase">
-                            {desktopWorkspace === "queue"
-                                ? "Ranking queue"
-                                : selectedCategory?.isPublic
-                                    ? "Shown on profile"
-                                    : "Private shelf"}
-                        </span>
                         <h1 className="m-0 truncate text-[clamp(1.85rem,2.8vw,2.8rem)] leading-none">{desktopWorkspace === "queue" ? "Queue" : selectedCategory?.name ?? "Categories"}</h1>
-                        <p className="m-0 text-sm text-muted-foreground">
-                            {desktopWorkspace === "queue"
-                                ? `${dashboard.queuedEntries.length} queued entries · rank whenever you are ready`
-                                : `${entryCountSummary} · ${dashboard.queuedEntries.filter((entry) => entry.categoryId === selectedCategory?.id).length} in queue`}
-                        </p>
+                        {desktopWorkspace === "queue" ? <p className="m-0 text-sm text-muted-foreground">{dashboard.queuedEntries.length} queued entries</p> : null}
                     </div>
                     {desktopWorkspace === "rankings" ? renderEntryFilterControls() : null}
                     <Button

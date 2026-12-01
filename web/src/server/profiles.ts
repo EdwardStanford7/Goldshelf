@@ -211,7 +211,7 @@ async function loadProfileSettingsForUser(userId: string): Promise<ProfileSettin
     };
 }
 
-export const searchPublicProfiles = createServerFn({ method: "GET" })
+export const searchProfiles = createServerFn({ method: "GET" })
     .middleware([authMiddleware])
     .validator((data: { query: string }) => data)
     .handler(async ({ context, data }) => {
@@ -245,15 +245,14 @@ export const searchPublicProfiles = createServerFn({ method: "GET" })
              INNER JOIN "user" ON "user".id = user_profiles.user_id
              INNER JOIN profile_search ON profile_search.user_id = user_profiles.user_id
              LEFT JOIN categories ON categories.user_id = user_profiles.user_id
-               AND categories.visibility = 'public'
+               AND categories.visibility = 'public' AND user_profiles.is_public = 1
              LEFT JOIN user_follows outgoing
                ON outgoing.follower_user_id = ?
               AND outgoing.followed_user_id = user_profiles.user_id
              LEFT JOIN user_follows incoming
                ON incoming.follower_user_id = user_profiles.user_id
               AND incoming.followed_user_id = ?
-             WHERE user_profiles.is_public = 1
-               AND user_profiles.user_id != ?
+             WHERE user_profiles.user_id != ?
                AND NOT EXISTS (
                  SELECT 1
                  FROM user_blocks blocks
@@ -278,10 +277,14 @@ export const searchPublicProfiles = createServerFn({ method: "GET" })
                 .bind(userId, userId, userId, userId, userId, searchExpression, cleanQuery, `${cleanQuery}%`)
         );
 
-        return rows.map((row): FollowSearchResult => ({
-            ...mapFollowSearchRow(row),
-            matchKind: "public_profile"
-        }));
+        return rows.map((row): FollowSearchResult => {
+            const profile = mapFollowSearchRow(row);
+            return {
+                ...profile,
+                // Discovery reveals identity, not private content or images.
+                imageKey: canViewProfile(profile.isPublic, false, profile.relationState) ? profile.imageKey : null
+            };
+        });
     });
 
 export const requestFollowByProfileSlug = createServerFn({ method: "POST" })

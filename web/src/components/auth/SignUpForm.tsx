@@ -63,9 +63,7 @@ export function SignUpForm({ authOptions }: { authOptions: AuthOptions }) {
 
   return (
     <AuthLayout
-      eyebrow="Welcome to Goldshelf"
       title="Create account"
-      description="Start building rankings that actually reflect your taste."
     >
       {error ?
         <div className={STATUS_CLASS}>{error}</div>

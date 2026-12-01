@@ -113,9 +113,7 @@ export function MarketingLanding({ trendingProfiles }: { trendingProfiles: Explo
                     <section className="gs-rise grid gap-4 pb-4" id="discover" style={{ animationDelay: "430ms" }}>
                         <div className="flex flex-wrap items-end justify-between gap-3">
                             <div className="grid gap-1">
-                                <span className="gs-kicker text-xs font-semibold uppercase">Discover</span>
                                 <h2 className="font-display text-3xl font-medium sm:text-4xl">Trending public shelves</h2>
-                                <p className="m-0 max-w-xl text-sm text-muted-foreground">Profiles rise with public shelves, community follows, and recently shared activity.</p>
                             </div>
                             <Link className="gs-ghost inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium" to="/signin">
                                 Join the community <ArrowRight className="size-4" />

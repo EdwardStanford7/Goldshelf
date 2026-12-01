@@ -562,7 +562,7 @@ export function ImagePickerModal({
                         </button>
                     ))}
                     {!loading && candidates.length === 0 ? (
-                        <div className="col-span-full self-center text-center text-muted-foreground">No image candidates loaded.</div>
+                        <div className="col-span-full self-center text-center text-muted-foreground">No images found.</div>
                     ) : null}
                 </div>
             </section>

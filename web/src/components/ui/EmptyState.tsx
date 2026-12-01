@@ -8,7 +8,7 @@ export function EmptyState({
     icon: Icon,
     title
 }: {
-    children: ReactNode;
+    children?: ReactNode;
     className?: string;
     compact?: boolean;
     icon: LucideIcon;
@@ -29,7 +29,7 @@ export function EmptyState({
             </div>
             <div>
                 <strong>{title}</strong>
-                <p className="m-0 mt-[0.2rem] text-muted-foreground">{children}</p>
+                {children ? <p className="m-0 mt-[0.2rem] text-muted-foreground">{children}</p> : null}
             </div>
         </section>
     );

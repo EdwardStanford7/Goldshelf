@@ -17,11 +17,12 @@ import {
 } from "@/components/ui/context-menu";
 import { hasStoredImage, isNoImageKey } from "@/lib/images";
 import { formatDate } from "@/lib/format";
+import { canViewProfile } from "@/lib/follows";
 import { isUnauthorizedError, redirectIfUnauthorized } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
 import type { ExploreData, ExploreProfile, FollowRelationState, FollowSearchResult, RecentActivityItem } from "@/lib/types";
 import { loadExplorePage } from "@/server/explore";
-import { copyPublicCategoryToQueue, followProfile, searchPublicProfiles } from "@/server/profiles";
+import { copyPublicCategoryToQueue, followProfile, searchProfiles } from "@/server/profiles";
 
 const SEARCH_DELAY_MS = 250;
 type Feed = "following" | "everyone";
@@ -80,7 +81,7 @@ export function ExploreContent({
         let cancelled = false;
         setSearching(true);
         const timer = window.setTimeout(() => {
-            searchPublicProfiles({ data: { query: cleanQuery } })
+            searchProfiles({ data: { query: cleanQuery } })
                 .then((next) => {
                     if (!cancelled) {
                         setResults(next);
@@ -137,11 +138,7 @@ export function ExploreContent({
         <>
             <section className="grid gap-5 pt-2 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-end">
                 <div className="grid gap-2">
-                    <p className="m-0 text-xs font-semibold tracking-[0.14em] text-accent-strong uppercase">Community</p>
                     <h1 className="m-0 text-[clamp(2.35rem,5vw,4rem)] leading-none">Explore</h1>
-                    <p className="m-0 max-w-xl text-muted-foreground">
-                        See what people are adding to their shelves and find profiles worth following.
-                    </p>
                 </div>
                 <label className="relative block">
                     <span className="sr-only">Search profiles</span>
@@ -170,9 +167,7 @@ export function ExploreContent({
                             {results.map((profile) => <SearchResultCard key={profile.userId} profile={profile} />)}
                         </div>
                     ) : !searching ? (
-                        <EmptyState compact icon={Users} title="No public profiles match">
-                            Only public profiles are searchable. If you know someone's exact handle, you can still send them a request from Settings.
-                        </EmptyState>
+                        <p className="m-0 text-muted-foreground">No profiles match.</p>
                     ) : null}
                 </section>
             ) : (
@@ -183,7 +178,6 @@ export function ExploreContent({
                                 <FeedTab active={feed === "following"} count={followingEntries.length} label="Following" onSelect={() => setFeed("following")} />
                                 <FeedTab active={feed === "everyone"} count={recentPublicEntries.length} label="Everyone" onSelect={() => setFeed("everyone")} />
                             </div>
-                            <span className="text-sm text-muted-foreground">Newest additions first</span>
                         </div>
                         {activeItems.length > 0 ? (
                             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
@@ -214,16 +208,13 @@ export function ExploreContent({
                                 <Sparkles aria-hidden="true" className="size-5 text-gold" />
                                 Recently active people
                             </h2>
-                            <span className="text-sm text-muted-foreground">{publicProfiles.length} shown</span>
                         </div>
                         {publicProfiles.length > 0 ? (
                             <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
                                 {publicProfiles.map((profile) => <ExploreProfileCard key={profile.userId} profile={profile} />)}
                             </div>
                         ) : (
-                            <EmptyState compact icon={Users} title="No public profiles yet">
-                                Public profiles will appear here as people begin sharing rankings.
-                            </EmptyState>
+                            <EmptyState compact icon={Users} title="No public profiles yet" />
                         )}
                     </section>
                 </>
@@ -343,6 +334,7 @@ function SearchResultCard({ profile }: { profile: FollowSearchResult }) {
     const [relation, setRelation] = useState<FollowRelationState>(profile.relationState);
     const [saving, setSaving] = useState(false);
     const canFollow = relation === "none" || relation === "follows_you";
+    const canView = canViewProfile(profile.isPublic, false, relation);
 
     async function handleFollow() {
         setSaving(true);
@@ -361,15 +353,15 @@ function SearchResultCard({ profile }: { profile: FollowSearchResult }) {
 
     return (
         <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-panel">
-            <Link to="/u/$profileSlug" params={{ profileSlug: profile.slug }} aria-label={`View ${profile.name}`}>
+            {canView ? <Link to="/u/$profileSlug" params={{ profileSlug: profile.slug }} aria-label={`View ${profile.name}`}>
                 <ProfileAvatar imageKey={profile.imageKey} name={profile.name} userId={profile.userId} large />
-            </Link>
+            </Link> : <ProfileAvatar imageKey={profile.imageKey} name={profile.name} userId={profile.userId} large />}
             <span className="min-w-0">
-                <Link className="block truncate font-[family-name:var(--app-font-display)] text-lg text-foreground no-underline hover:text-accent-strong" to="/u/$profileSlug" params={{ profileSlug: profile.slug }}>
+                {canView ? <Link className="block truncate font-[family-name:var(--app-font-display)] text-lg text-foreground no-underline hover:text-accent-strong" to="/u/$profileSlug" params={{ profileSlug: profile.slug }}>
                     {profile.name}
-                </Link>
+                </Link> : <strong className="block truncate text-lg">{profile.name}</strong>}
                 <small className="block truncate text-muted-foreground">
-                    @{profile.slug} · {profile.publicCategoryCount} {profile.publicCategoryCount === 1 ? "shelf" : "shelves"}
+                    @{profile.slug}{!profile.isPublic ? " · Private" : ""}
                 </small>
             </span>
             {canFollow ? (

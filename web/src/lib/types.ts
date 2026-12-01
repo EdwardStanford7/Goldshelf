@@ -95,9 +95,7 @@ export interface FollowProfileSummary {
     acceptedAt: number | null;
 }
 
-export interface FollowSearchResult extends FollowProfileSummary {
-    matchKind: "public_profile";
-}
+export type FollowSearchResult = FollowProfileSummary;
 
 export interface ProfileSettingsData {
     user: {

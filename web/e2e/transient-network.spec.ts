@@ -1,6 +1,6 @@
 import { test, expect } from "./base";
 import { BASE_URL } from "./constants";
-import { ACTIVE_RANKING_LABEL, abortNextServerFn, dispatchPersistedPageShow, finalizeNewEntryWithoutImage, gotoApp, openDesktopNewEntry, openNewCategoryDialog, seedUsers, signInViaApi } from "./helpers";
+import { activeRanking, abortNextServerFn, dispatchPersistedPageShow, finalizeNewEntryWithoutImage, gotoApp, openDesktopNewEntry, openNewCategoryDialog, seedUsers, signInViaApi } from "./helpers";
 
 const REQUEST_LOAD_FAILURE_MESSAGE = "Could not reach the server. Please try again.";
 const USER = {
@@ -26,7 +26,7 @@ test.describe("Transient network failures", () => {
         await newEntry.fill("Gamma");
         await newEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
 
         const staleResponse = await page.request.post(`${BASE_URL}/api/test/stale-ranking`, {
             data: { email: "resume-transient@e2e.test" }

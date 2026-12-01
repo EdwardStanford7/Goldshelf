@@ -153,13 +153,12 @@ export function QueuePanel({
             <div className="grid min-w-0 items-start gap-5 min-[721px]:grid-cols-[minmax(15rem,0.35fr)_minmax(0,0.65fr)]">
                 <aside className="grid content-start gap-4 rounded-2xl border border-border bg-card/70 p-4 shadow-panel">
                     <div className="grid gap-1">
-                        <span className="text-xs font-semibold tracking-[0.13em] text-muted-foreground uppercase">Ranking</span>
                         <strong className="font-[family-name:var(--app-font-display)] text-[1.3rem] font-normal">
                             {queueRankMode ? "Ranking in progress" : selectedCategoryName ?? "All categories"}
                         </strong>
                         <p className="m-0 text-sm leading-relaxed text-muted-foreground">
                             {queueRankMode
-                                ? "Finish the current comparison on the rankings workspace, or stop this run."
+                                ? "Continue ranking from the rankings tab."
                                 : selectedCategoryName
                                     ? `${scopedQueuedEntries.length} queued ${scopedQueuedEntries.length === 1 ? "entry" : "entries"} from this shelf.`
                                     : `${scopedQueuedEntries.length} queued ${scopedQueuedEntries.length === 1 ? "entry" : "entries"} from all shelves.`}
@@ -212,7 +211,6 @@ export function QueuePanel({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="grid gap-0.5">
                                 <strong className="font-[family-name:var(--app-font-display)] text-[1.25rem] font-normal">Queued entries</strong>
-                                <span className="text-sm text-muted-foreground">Rank an entry now, or start ranking the queue.</span>
                             </div>
                             {selectionMode ? (
                                 <span className={METRIC_CLASS}>{selectedEntries.length} selected</span>

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./base";
-import { ACTIVE_RANKING_LABEL, finalizeNewEntryWithoutImage, gotoApp, isServerFnRequest, openDesktopNewEntry, openNewCategoryDialog, openQueueWorkspace, queueCount, seedUsers, serverFnResponse, signInViaApi, TEST_PASSWORD, winMatchups } from "./helpers";
+import { activeRanking, finalizeNewEntryWithoutImage, gotoApp, isServerFnRequest, openDesktopNewEntry, openNewCategoryDialog, openQueueWorkspace, queueCount, seedUsers, serverFnResponse, signInViaApi, TEST_PASSWORD, winMatchups } from "./helpers";
 
 const QUINN = {
     email: "quinn@e2e.test",
@@ -124,7 +124,7 @@ test.describe("Queue", () => {
         await openQueueWorkspace(otherTab);
         await queueItem(otherTab, "Solaris").click({ button: "right" });
         await otherTab.getByRole("menuitem", { name: "Rank Now" }).click();
-        await expect(otherTab.getByText(ACTIVE_RANKING_LABEL)).toBeVisible();
+        await expect(activeRanking(otherTab)).toBeVisible();
 
         await panel.getByRole("button", { name: "Remove selected" }).click();
         await expect(page.getByText("Removed 1 queued entry.")).toBeVisible();
@@ -182,7 +182,7 @@ test.describe("Queue", () => {
         await directEntry.fill("Hyperion");
         await directEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
     });
 
     test("dashboard loads entries when switching categories", async ({ page, context }) => {
@@ -251,7 +251,7 @@ test.describe("Queue", () => {
         // --- "Rank Now" starts a binary session. ---
         await queueItem(page, "Stalker").click({ button: "right" });
         await page.getByRole("menuitem", { name: "Rank Now" }).click();
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await winMatchups(page, "Stalker");
 
         await page.getByRole("button", { name: "My rankings", exact: true }).click();
@@ -288,7 +288,7 @@ test.describe("Queue", () => {
 
         // --- "Rank Queue" chains ranking sessions for every queued entry. ---
         await page.getByRole("button", { name: "Rank Queue" }).click();
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await winMatchups(page, "Memento");
         // The second session starts automatically once the first finishes.
         await winMatchups(page, "Klute");
@@ -314,7 +314,7 @@ test.describe("Queue", () => {
         await tronEntry.fill("Tron");
         await tronEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await winMatchups(page, "Tron");
         await expect(page.getByText("#1 Tron")).toBeVisible({ timeout: 15_000 });
         await expect(page.getByText("#6 Dune")).toBeVisible();
@@ -476,8 +476,7 @@ test.describe("Queue", () => {
 
         await page.getByRole("button", { name: "Rank Queue" }).click();
         await expect(matchChoice(page, "Memento")).toBeVisible({ timeout: 15_000 });
-        await page.getByRole("button", { name: "Ranking actions" }).click();
-        await page.getByRole("menuitem", { name: "Delete Memento from Queue" }).click();
+        await page.getByRole("button", { name: "Delete Memento from Queue" }).click();
 
         await expect(matchChoice(page, "Klute")).toBeVisible({ timeout: 15_000 });
         await expect(matchChoice(page, "Memento")).toBeHidden();
@@ -620,7 +619,7 @@ test.describe("Queue", () => {
         await zetaEntry.fill("Zeta");
         await zetaEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await expect(page.getByRole("button", { name: "Add entry", exact: true })).toBeVisible();
 
         const bladeRunnerEntry = await openDesktopNewEntry(page);
@@ -630,7 +629,7 @@ test.describe("Queue", () => {
         await expect(page.getByText("Queued Blade Runner for ranking.")).toBeVisible();
         const queuePanel = await openQueueWorkspace(page);
         await expect(queueCount(page, 2)).toBeVisible();
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible();
+        await expect(activeRanking(page)).toBeVisible();
 
         await queueItem(page, "Blade Runner").click({ button: "right" });
         await expect(page.getByRole("menuitem", { name: "Rank Now" })).toBeDisabled();
@@ -642,12 +641,11 @@ test.describe("Queue", () => {
         await queuePanel.getByRole("button", { name: "Remove selected" }).click();
         await expect(page.getByText("Removed 1 queued entry.")).toBeVisible();
         await expect(queueCount(page, 1)).toBeVisible();
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible();
+        await expect(activeRanking(page)).toBeVisible();
 
-        await page.getByRole("button", { name: "Ranking actions" }).click();
-        await page.getByRole("menuitem", { name: "Cancel Adding Zeta" }).click();
+        await page.getByRole("button", { name: "Cancel Adding Zeta" }).click();
         await expect(page.getByText("Cancelled ranking Zeta and returned it to the queue.")).toBeVisible();
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeHidden();
+        await expect(activeRanking(page)).toBeHidden();
         await openQueueWorkspace(page);
         await expect(queueCount(page, 2)).toBeVisible();
         await expect(queueItem(page, "Zeta")).toBeVisible();
@@ -657,8 +655,7 @@ test.describe("Queue", () => {
         await page.getByRole("menuitem", { name: "Rank Now" }).click();
         await expect(matchChoice(page, "Solaris")).toBeVisible({ timeout: 15_000 });
 
-        await page.getByRole("button", { name: "Ranking actions" }).click();
-        await page.getByRole("menuitem", { name: "Delete Solaris from Queue" }).click();
+        await page.getByRole("button", { name: "Delete Solaris from Queue" }).click();
         await expect(page.getByText("Cancelled ranking Solaris and removed it from the queue.")).toBeVisible();
         await openQueueWorkspace(page);
         await expect(queueCount(page, 1)).toBeVisible();

@@ -120,6 +120,49 @@ test.describe("Profiles", () => {
         await expect(page.getByRole("heading", { name: "Edit Photo" })).toBeHidden();
     });
 
+    test("private accounts can be found by partial name and handle without revealing shelves", async ({ page, context, browser }) => {
+        await seedUsers([
+            { email: "private-search@e2e.test", name: "Needle Person", categories: [{ name: "Secret Books", entries: ["Secret Title"] }] },
+            { email: "search-viewer@e2e.test", name: "Searcher" }
+        ]);
+        await signInViaApi(context, "private-search@e2e.test");
+        await gotoApp(page, "/profile");
+        const slug = await page.getByLabel("Public Handle", { exact: true }).inputValue();
+        await openSettingsSection(page, "Shelves");
+        await page.getByLabel("Secret Books visibility").selectOption("public");
+        await expect(page.getByText("Profile sharing saved.").first()).toBeVisible();
+
+        const viewerContext = await browser.newContext();
+        try {
+            await signInViaApi(viewerContext, "search-viewer@e2e.test");
+            const viewer = await viewerContext.newPage();
+            await gotoApp(viewer, "/explore");
+            const search = viewer.getByRole("searchbox", { name: "Search profiles" });
+            for (const query of ["Need", slug.slice(0, -2)]) {
+                const response = serverFnResponse(viewer, "searchProfiles");
+                await search.fill(query);
+                await response;
+                const result = viewer.locator("article").filter({ hasText: "Needle Person" });
+                await expect(result).toBeVisible();
+                await expect(result.getByText(/Private/)).toBeVisible();
+                await expect(result.getByRole("link")).toHaveCount(0);
+                await expect(viewer.getByText("Secret Books")).toHaveCount(0);
+                await expect(viewer.getByText("Secret Title")).toHaveCount(0);
+            }
+            await viewer.locator("article").filter({ hasText: "Needle Person" }).getByRole("button", { name: "Follow", exact: true }).click();
+            await expect(viewer.getByText("Follow request sent.")).toBeVisible();
+            await expect(viewer.getByText("Requested", { exact: true })).toBeVisible();
+            await gotoApp(viewer, `/u/${slug}`);
+            await expect(viewer.getByText("This profile is private or does not exist.")).toBeVisible();
+
+            await gotoApp(page, "/profile");
+            await openSettingsSection(page, "Privacy & social");
+            await expect(page.getByText("Searcher").first()).toBeVisible();
+        } finally {
+            await viewerContext.close();
+        }
+    });
+
     test("Explore only shows entries whose owner explicitly shares activity @smoke", async ({
         page: ownerPage,
         context: ownerContext,
@@ -447,12 +490,12 @@ test.describe("Profiles", () => {
         await expect(page.getByRole("heading", { name: "Shared Shelf" })).toBeVisible();
 
         await gotoApp(page, "/profile");
-        await expect(page.getByText("Public profiles are searchable and visible to anyone.")).toBeVisible();
+        await expect(page.getByText("Anyone can find your profile. When private, only accepted followers can see your shelves and activity.")).toBeVisible();
         await page.getByLabel("Public profile").check();
         await page.getByRole("button", { name: "Save Profile" }).click();
         await expect(page.getByText("Profile saved.")).toBeVisible();
         await openSettingsSection(page, "Shelves");
-        await expect(page.getByText("Choose an audience for each shelf.")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Manage shelves" })).toBeVisible();
         await expect(page.getByLabel("Private Shelf visibility")).toHaveValue("private");
         await expect(page.getByLabel("Shared Shelf visibility")).toHaveValue("public");
 

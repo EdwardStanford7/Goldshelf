@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./base";
-import { ACTIVE_RANKING_LABEL, finalizeNewEntryWithoutImage, gotoApp, openDesktopNewEntry, openNewCategoryDialog, openQueueWorkspace, queueCount, seedUsers, signInViaApi, winMatchups } from "./helpers";
+import { activeRanking, finalizeNewEntryWithoutImage, gotoApp, openDesktopNewEntry, openNewCategoryDialog, openQueueWorkspace, queueCount, seedUsers, signInViaApi, winMatchups } from "./helpers";
 import { BASE_URL } from "./constants";
 
 const RANKER = {
@@ -34,7 +34,8 @@ async function forceRankingDisplayPhase(
 }
 
 function rankingPanel(page: Page, label: string) {
-    return page.locator("section", { hasText: `${label} · Movies` }).first();
+    const phase = { "Binary Rank": "binary", "Placement Check": "placement_check", "Local Repair": "local_repair" }[label];
+    return page.locator(`[data-testid="binary-rank-panel"][data-phase="${phase}"]`);
 }
 
 async function clickLowerRankedRepairChoice(panel: Locator, orderedNames: string[]) {
@@ -192,7 +193,7 @@ test.describe("Ranking", () => {
         await newEntryPanel.getByPlaceholder("New entry").press("Enter");
         await expect(newEntryPanel).toBeHidden({ timeout: 15_000 });
         await finalizeNewEntryWithoutImage(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await expect(page.getByTestId("ranking-choice-card")).toHaveCount(2);
         const choiceBoxes = await page.getByTestId("ranking-choice-card").evaluateAll((nodes) =>
             nodes.map((node) => {
@@ -207,7 +208,6 @@ test.describe("Ranking", () => {
         expect(choiceBoxes[0].width).toBeLessThan(210);
 
         await page.getByLabel("Actions for Zeta").click();
-        await expect(page.getByRole("menuitem", { name: "Rename" })).toBeEnabled();
         await expect(page.getByRole("menuitem", { name: "Pick Image" })).toBeEnabled();
         await page.getByRole("menuitem", { name: "Rename" }).click();
         await page.getByLabel("Rename Zeta").fill("Zeta Prime");
@@ -335,14 +335,14 @@ test.describe("Ranking", () => {
         const scroller = page.getByTestId("dashboard-scroll-region");
         const topbar = page.getByTestId("dashboard-topbar");
         await topbar.getByLabel("Search entries").fill("Jump Item 44");
-        await expect(topbar.getByText("Showing 1 of 45 entries")).toBeVisible();
+        await expect(page.locator("[data-entry-id]")).toHaveCount(1);
 
         const targetCard = page.locator("[data-entry-id]", { hasText: "#44 Jump Item 44" }).first();
         await targetCard.click({ button: "right" });
         await page.getByRole("menuitem", { name: "Show in Full List" }).click();
 
         await expect(topbar.getByLabel("Search entries")).toHaveValue("");
-        await expect(topbar.getByText("45 entries")).toBeVisible();
+        await expect(page.locator("[data-entry-id]")).toHaveCount(45);
         await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(300);
         await expect.poll(async () => targetCard.evaluate((card) => {
             const scrollerElement = document.querySelector("[data-testid='dashboard-scroll-region']");
@@ -353,7 +353,7 @@ test.describe("Ranking", () => {
         await expect.poll(() => targetCard.evaluate((card) => card.className.includes("ring-2"))).toBe(true);
 
         await topbar.getByLabel("Search entries").fill("Jump Item 36");
-        await expect(topbar.getByText("Showing 1 of 45 entries")).toBeVisible();
+        await expect(page.locator("[data-entry-id]")).toHaveCount(1);
         const doubleClickTarget = page.locator("[data-entry-id]", { hasText: "#36 Jump Item 36" }).first();
         await doubleClickTarget.getByText("#36 Jump Item 36").dblclick();
         await expect(page.getByLabel("Rename Jump Item 36")).toBeVisible();
@@ -362,7 +362,7 @@ test.describe("Ranking", () => {
         await doubleClickTarget.getByTestId("entry-poster").dblclick();
 
         await expect(topbar.getByLabel("Search entries")).toHaveValue("");
-        await expect(topbar.getByText("45 entries")).toBeVisible();
+        await expect(page.locator("[data-entry-id]")).toHaveCount(45);
         await expect.poll(async () => doubleClickTarget.evaluate((card) => {
             const scrollerElement = document.querySelector("[data-testid='dashboard-scroll-region']");
             const scrollerBox = scrollerElement?.getBoundingClientRect();
@@ -395,11 +395,11 @@ test.describe("Ranking", () => {
 
         const topbar = page.getByTestId("dashboard-topbar");
         await expect(page.getByRole("heading", { name: "Dates" })).toBeVisible();
-        await expect(topbar.getByText("4 entries")).toBeVisible();
+        await expect(page.locator("[data-entry-id]")).toHaveCount(4);
 
         await topbar.getByLabel("Date added filter").click();
         await page.getByRole("option", { name: "Last 7 days" }).click();
-        await expect(topbar.getByText("Showing 2 of 4 entries")).toBeVisible();
+        await expect(page.locator("[data-entry-id]")).toHaveCount(2);
         await expect(page.getByText("#1 Today Pick")).toBeVisible();
         await expect(page.getByText("#2 Recent Pick")).toBeVisible();
         await expect(page.getByText("Month Pick")).toBeHidden();
@@ -408,7 +408,7 @@ test.describe("Ranking", () => {
         await page.getByRole("option", { name: "Custom range" }).click();
         await topbar.getByLabel("Date added from").fill(dateInputValue(oldDate));
         await topbar.getByLabel("Date added to").fill(dateInputValue(oldDate));
-        await expect(topbar.getByText("Showing 1 of 4 entries")).toBeVisible();
+        await expect(page.locator("[data-entry-id]")).toHaveCount(1);
         await expect(page.getByText("#4 Old Pick")).toBeVisible();
         await expect(page.getByText("Today Pick")).toBeHidden();
 
@@ -504,7 +504,7 @@ test.describe("Ranking", () => {
         await categoryPanel.getByRole("button", { name: "Select", exact: true }).click();
         await categoryPanel.getByRole("button", { name: "Select all" }).click();
         await categoryPanel.getByRole("button", { name: "Repair selected" }).click();
-        await expect(page.getByText("Repair Check · Movies")).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTestId("repair-rank-panel")).toBeVisible({ timeout: 15_000 });
         await expect(page.getByRole("button", { name: "Add entry", exact: true })).toBeVisible();
 
         const omegaEntry = await openDesktopNewEntry(page);
@@ -513,16 +513,16 @@ test.describe("Ranking", () => {
         await finalizeNewEntryWithoutImage(page);
         await expect(page.getByText("Queued Omega for ranking.")).toBeVisible();
         await expect(page.getByRole("button", { name: /^Queue\s+1$/ })).toBeVisible();
-        await expect(page.getByText("Repair Check · Movies")).toBeVisible();
+        await expect(page.getByTestId("repair-rank-panel")).toBeVisible();
 
         await page.getByRole("button", { name: "Skip" }).click();
-        await expect(page.getByText("Repair Check · Movies")).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTestId("repair-rank-panel")).toBeVisible({ timeout: 15_000 });
 
         await gotoApp(page);
-        await expect(page.getByText("Repair Check · Movies")).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTestId("repair-rank-panel")).toBeVisible({ timeout: 15_000 });
 
         await page.getByRole("button", { name: "Exit Repair Mode" }).click();
-        await expect(page.getByText("Repair Check · Movies")).toBeHidden({ timeout: 15_000 });
+        await expect(page.getByTestId("repair-rank-panel")).toBeHidden({ timeout: 15_000 });
         await expect(page.getByRole("button", { name: "Add entry", exact: true })).toBeVisible();
     });
 
@@ -553,7 +553,7 @@ test.describe("Ranking", () => {
         await expect(categoryPanel.getByText("2 selected")).toBeVisible();
 
         await categoryPanel.getByRole("button", { name: "Repair selected" }).click();
-        await expect(page.getByText(/Repair Check · (Books|Movies)/)).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTestId("repair-rank-panel")).toBeVisible({ timeout: 15_000 });
         await page.getByRole("button", { name: "Exit Repair Mode" }).click();
 
         await categoryPanel.getByRole("button", { name: "Select", exact: true }).click();
@@ -601,13 +601,18 @@ test.describe("Ranking", () => {
 
         await page.locator("[data-category-id]").filter({ hasText: "Movies" }).click({ button: "right" });
         await page.getByRole("menuitem", { name: "Repair This Category" }).click();
-        const repairPanel = page.locator("section", { hasText: "Repair Check · Movies" }).first();
+        const repairPanel = page.getByTestId("repair-rank-panel");
         await expect(repairPanel).toBeVisible({ timeout: 15_000 });
 
         await clickLowerRankedRepairChoice(repairPanel, ["Alpha", "Beta", "Gamma", "Delta"]);
-        const localRepairPanel = page.locator("section", { hasText: "Local Repair · Movies" }).first();
+        const localRepairPanel = page.locator('[data-testid="repair-rank-panel"][data-phase="local_repair"], [data-testid="repair-rank-panel"][data-phase="binary_repair"]');
         await expect(localRepairPanel).toBeVisible({ timeout: 15_000 });
 
+        await expect(localRepairPanel.getByRole("button", { name: /^Actions for / })).toHaveCount(2);
+        await localRepairPanel.getByRole("button", { name: /^Actions for / }).first().click();
+        await expect(page.getByRole("menuitem", { name: "Rename" })).toBeEnabled();
+        await expect(page.getByRole("menuitem", { name: /Pick Image|Change Image/ })).toBeEnabled();
+        await page.keyboard.press("Escape");
         await localRepairPanel.locator("article").first().click({ button: "right" });
         await expect(page.getByRole("menuitem", { name: "Rename" })).toBeEnabled();
         await expect(page.getByRole("menuitem", { name: /Pick Image|Change Image/ })).toBeEnabled();
@@ -635,16 +640,16 @@ test.describe("Ranking", () => {
 
         await page.locator("[data-category-id]").filter({ hasText: "Movies" }).click({ button: "right" });
         await page.getByRole("menuitem", { name: "Repair This Category" }).click();
-        const panel = page.locator("section", { hasText: "Repair Check · Movies" }).first();
+        const panel = page.getByTestId("repair-rank-panel");
         await expect(panel).toBeVisible({ timeout: 15_000 });
-        await expect(panel.getByText(/0 comparisons · 0 repairs/)).toBeVisible();
+        await expect(panel).toHaveAttribute("data-comparison-count", "0");
 
         await clickLowerRankedRepairChoice(panel, ["Alpha", "Beta", "Gamma", "Delta"]);
         await expect(page.getByRole("button", { name: "Undo Last Match" })).toBeVisible({ timeout: 15_000 });
         await page.getByRole("button", { name: "Undo Last Match" }).click();
 
-        await expect(page.getByText("Repair Check · Movies")).toBeVisible({ timeout: 15_000 });
-        await expect(panel.getByText(/0 comparisons · 0 repairs/)).toBeVisible();
+        await expect(page.getByTestId("repair-rank-panel")).toBeVisible({ timeout: 15_000 });
+        await expect(panel).toHaveAttribute("data-comparison-count", "0");
         await expect(page.getByRole("button", { name: "Undo Last Match" })).toBeHidden();
     });
 
@@ -679,7 +684,7 @@ test.describe("Ranking", () => {
         await newEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
 
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await winMatchups(page, "Zeta");
 
         await expect(page.getByText("#1 Zeta")).toBeVisible({ timeout: 15_000 });
@@ -699,17 +704,17 @@ test.describe("Ranking", () => {
         await newEntry.fill("Zeta");
         await newEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        const panel = page.locator("section", { hasText: ACTIVE_RANKING_LABEL }).first();
+        const panel = page.getByTestId("binary-rank-panel");
         await expect(panel).toBeVisible({ timeout: 15_000 });
-        await expect(panel.getByText(/0 comparisons/)).toBeVisible();
+        await expect(panel).toHaveAttribute("data-comparison-count", "0");
         await expect(page.getByRole("button", { name: "Undo Last Match" })).toBeHidden();
 
         await page.getByRole("button", { name: /^Zeta\b/ }).click();
         await expect(page.getByRole("button", { name: "Undo Last Match" })).toBeVisible({ timeout: 15_000 });
-        await expect(panel.getByText(/1 comparisons/)).toBeVisible();
+        await expect(panel).toHaveAttribute("data-comparison-count", "1");
 
         await page.getByRole("button", { name: "Undo Last Match" }).click();
-        await expect(panel.getByText(/0 comparisons/)).toBeVisible({ timeout: 15_000 });
+        await expect(panel).toHaveAttribute("data-comparison-count", "0", { timeout: 15_000 });
         await expect(page.getByRole("button", { name: "Undo Last Match" })).toBeHidden();
         await expect(page.getByRole("button", { name: /^Zeta\b/ })).toBeVisible();
     });
@@ -733,19 +738,19 @@ test.describe("Ranking", () => {
         await newEntry.fill("Zeta");
         await newEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        const panel = page.locator("section", { hasText: ACTIVE_RANKING_LABEL }).first();
+        const panel = page.getByTestId("binary-rank-panel");
         await expect(panel).toBeVisible({ timeout: 15_000 });
 
         await page.getByRole("button", { name: /^Zeta\b/ }).click();
         await expect(page.getByRole("button", { name: "Undo Last Match" })).toBeVisible({ timeout: 15_000 });
         await page.getByRole("button", { name: "Undo Last Match" }).click();
 
-        await expect(panel.getByText(/0 comparisons/)).toBeVisible({ timeout: 15_000 });
+        await expect(panel).toHaveAttribute("data-comparison-count", "0", { timeout: 15_000 });
         await expect(page.getByRole("button", { name: "Undo Last Match" })).toBeHidden();
         await expect(page.getByRole("button", { name: /^Zeta\b/ })).toBeVisible();
     });
 
-    test("ranking panel labels placement checks before local repair", async ({
+    test("matchups omit headings throughout placement checks and local repair", async ({
         page,
         context
     }) => {
@@ -765,21 +770,67 @@ test.describe("Ranking", () => {
 
         const binaryPanel = rankingPanel(page, "Binary Rank");
         await expect(binaryPanel).toBeVisible({ timeout: 15_000 });
-        await expect(binaryPanel.getByText(/Range \d+-\d+ · \d+ comparisons/)).toBeVisible();
+        await expect(binaryPanel.getByRole("heading")).toHaveCount(0);
+        await expect(binaryPanel).not.toHaveClass(/shadow-panel|bg-\[#201e19\]/);
 
         await forceRankingDisplayPhase(page, email, "placement_check");
         await gotoApp(page);
         const placementPanel = rankingPanel(page, "Placement Check");
         await expect(placementPanel).toBeVisible();
-        await expect(placementPanel.getByText(/\d+ comparisons/)).toBeVisible();
+        await expect(placementPanel.getByRole("heading")).toHaveCount(0);
         await expect(placementPanel.getByText(/Range \d+-\d+/)).toBeHidden();
 
         await forceRankingDisplayPhase(page, email, "local_repair");
         await gotoApp(page);
         const repairPanel = rankingPanel(page, "Local Repair");
         await expect(repairPanel).toBeVisible();
-        await expect(repairPanel.getByText(/\d+ comparisons/)).toBeVisible();
+        await expect(repairPanel.getByRole("heading")).toHaveCount(0);
         await expect(repairPanel.getByText(/Range \d+-\d+/)).toBeHidden();
+    });
+
+    test("matchup choices stay separated and fit desktop, short, and mobile screens", async ({ page, context }, testInfo) => {
+        await seedUsers([{
+            email: "matchup-layout@e2e.test", name: "Matchup Layout",
+            queueSettings: { enabled: true, promptForMissingImages: false },
+            categories: [{ name: "Books", entries: [
+                { name: "Alpha", imageKey: "layout-alpha.webp" },
+                { name: "Beta", imageKey: "layout-beta.webp" }
+            ] }],
+            queuedEntries: [{ categoryName: "Books", name: "Gamma", imageKey: "layout-gamma.webp" }]
+        }]);
+        await signInViaApi(context, "matchup-layout@e2e.test");
+        await page.route("**/api/images/**", (route) => route.fulfill({
+            contentType: "image/svg+xml",
+            body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><rect width="400" height="500" fill="#46566b"/><rect x="25" y="25" width="350" height="450" rx="5" fill="none" stroke="#d8ae5e" stroke-width="2"/><text x="200" y="250" text-anchor="middle" fill="#f5f0e7" font-size="32">Book cover</text></svg>'
+        }));
+        await gotoApp(page);
+        await openQueueWorkspace(page);
+        await page.getByRole("button", { name: "Rank Queue", exact: true }).click();
+        const panel = activeRanking(page);
+        await expect(panel).toBeVisible();
+        await expect(panel.getByRole("heading")).toHaveCount(0);
+        for (const viewport of [{ width: 1440, height: 900 }, { width: 1100, height: 600 }, { width: 390, height: 844 }, { width: 650, height: 390 }]) {
+            await page.setViewportSize(viewport);
+            await page.mouse.move(0, 0);
+            await expect.poll(async () => {
+                const cards = await panel.getByTestId("ranking-choice-card").all();
+                if (cards.length !== 2) return false;
+                if (!(await Promise.all(cards.map((card) => card.evaluate((element) => element.scrollWidth <= element.clientWidth)))).every(Boolean)) return false;
+                const [left, right, vs, firstListEntry] = await Promise.all([
+                    cards[0].boundingBox(), cards[1].boundingBox(), panel.getByTestId("matchup-vs").boundingBox(),
+                    page.locator("[data-entry-id]").first().boundingBox()
+                ]);
+                return Boolean(left && right && vs && firstListEntry && Math.abs(left.y - right.y) < 2 &&
+                    left.x + left.width < vs.x && vs.x + vs.width < right.x &&
+                    left.y + left.height <= viewport.height && right.y + right.height <= viewport.height &&
+                    right.x + right.width <= viewport.width &&
+                    firstListEntry.y - Math.max(left.y + left.height, right.y + right.height) >= 30);
+            }).toBe(true);
+            for (const theme of ["light", "dark"]) {
+                await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), theme === "dark");
+                await page.screenshot({ path: testInfo.outputPath(`matchup-${viewport.width}-${theme}.png`), animations: "disabled" });
+            }
+        }
     });
 
     test("profile navigation during ranking preserves the active session", async ({
@@ -794,14 +845,14 @@ test.describe("Ranking", () => {
         await newEntry.fill("Zeta");
         await newEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
 
         await page.getByTestId("dashboard-sidebar").getByRole("button", { name: /Ranker/ }).click();
         await expect(page).toHaveURL(/\/u\/ranker/);
         await expect(page.getByRole("heading", { name: "Ranker" })).toBeVisible();
 
         await gotoApp(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
         await expect(page.getByRole("button", { name: /^Zeta\b/ })).toBeVisible();
         await winMatchups(page, "Zeta");
         await expect(page.getByText("#1 Zeta")).toBeVisible({ timeout: 15_000 });
@@ -819,7 +870,7 @@ test.describe("Ranking", () => {
         await newEntry.fill("Zeta");
         await newEntry.press("Enter");
         await finalizeNewEntryWithoutImage(page);
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible({ timeout: 15_000 });
+        await expect(activeRanking(page)).toBeVisible({ timeout: 15_000 });
 
         await page.getByRole("button", { name: /^Zeta\b/ }).click({ button: "right" });
         await expect(page.getByRole("menuitem", { name: "Rename" })).toBeEnabled();
@@ -841,7 +892,7 @@ test.describe("Ranking", () => {
         await page.getByRole("button", { name: "Save", exact: true }).click();
 
         await expect(page.getByText("#1 Alpha Prime")).toBeVisible({ timeout: 15_000 });
-        await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible();
+        await expect(activeRanking(page)).toBeVisible();
     });
 
     test("deleted entry can be restored via the undo toast", async ({ page, context }) => {

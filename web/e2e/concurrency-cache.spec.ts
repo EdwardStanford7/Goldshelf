@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./base";
-import { ACTIVE_RANKING_LABEL, gotoApp, isServerFnRequest, openQueueWorkspace, seedUsers, serverFnResponse, signInViaApi } from "./helpers";
+import { activeRanking, gotoApp, isServerFnRequest, openQueueWorkspace, seedUsers, serverFnResponse, signInViaApi } from "./helpers";
 
 async function cachedCategoryCount(page: Page) {
     return page.evaluate(() => new Promise<number>((resolve) => {
@@ -31,7 +31,7 @@ test("a stale matchup answer from another tab is rejected and refreshed", async 
     await openQueueWorkspace(page);
     await page.getByText("Zeta", { exact: true }).first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rank Now" }).click();
-    await expect(page.getByText(ACTIVE_RANKING_LABEL)).toBeVisible();
+    await expect(activeRanking(page)).toBeVisible();
     const other = await context.newPage();
     await gotoApp(other);
     await expect(other.getByRole("button", { name: /^Zeta\b/ })).toBeVisible();
@@ -40,11 +40,11 @@ test("a stale matchup answer from another tab is rejected and refreshed", async 
     const saved = serverFnResponse(page, "submitBinaryWinner");
     await page.getByRole("button", { name: /^Zeta\b/ }).click();
     await saved;
-    await expect(page.getByText(/1 comparisons/)).toBeVisible();
+    await expect(page.getByTestId("binary-rank-panel")).toHaveAttribute("data-comparison-count", "1");
     expect(comparisonReloads).toBe(0);
     await other.getByRole("button", { name: /^Zeta\b/ }).click();
     await expect(other.getByText("This comparison changed in another tab. The current comparison has been loaded.")).toBeVisible();
-    await expect(other.getByText(/1 comparisons/)).toBeVisible();
+    await expect(other.getByTestId("binary-rank-panel")).toHaveAttribute("data-comparison-count", "1");
     await other.close();
 });
 

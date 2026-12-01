@@ -1,6 +1,8 @@
+import { MatchupEntryActions } from "./MatchupEntryActions";
+import { MatchupGrid } from "./MatchupGrid";
 import type { FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Image as ImageIcon, MoreVertical, Pencil, Undo2 } from "lucide-react";
+import { Image as ImageIcon, Pencil, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     ContextMenu,
@@ -8,12 +10,6 @@ import {
     ContextMenuItem,
     ContextMenuTrigger
 } from "@/components/ui/context-menu";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { isStaleDataError, redirectIfUnauthorized } from "@/lib/errors";
 import { errorMessage, isTransientRequestFailure } from "@/lib/format";
@@ -27,7 +23,7 @@ import {
 } from "@/server/repairSessions";
 
 const REPAIR_PANEL_CLASS =
-    "max-w-full min-w-0 rounded-xl border border-[#d8ae5e]/30 bg-[#201e19] p-5 text-[#f5f0e7] shadow-panel max-[720px]:p-3";
+    "max-w-full min-w-0 text-foreground";
 const STATUS_CLASS =
     "rounded-sm border-l-4 border-l-gold bg-status px-3 py-[0.6rem] whitespace-pre-line";
 const POSTER_CLASS =
@@ -399,21 +395,10 @@ export function RepairRankPanel({
     const controlsDisabled = submitting || recovering;
 
     return (
-        <section className={`${REPAIR_PANEL_CLASS} grid content-start gap-5 max-[720px]:gap-3`}>
+        <section className={`${REPAIR_PANEL_CLASS} mb-6 grid content-start gap-5 min-[721px]:mb-8 max-[720px]:gap-3`} aria-label="Repair rankings" data-testid="repair-rank-panel" data-phase={session.phase} data-comparison-count={session.comparisonCount} data-repair-count={session.repairCount}>
             {error ? <div role="alert" className={STATUS_CLASS}>{error}</div> : null}
-            <div className="flex flex-wrap items-start justify-between gap-[0.7rem] max-[720px]:gap-2 *:max-w-full *:min-w-0">
-                <div className="grid min-w-0 gap-1.5">
-                    <strong className="text-[0.7rem] font-semibold tracking-[0.14em] text-[#d8ae5e] uppercase">
-                        {repairPhaseLabel(session.phase)} · {session.categoryName}
-                    </strong>
-                    <h2 className="m-0 font-[family-name:var(--app-font-display)] text-[clamp(1.5rem,3vw,2.1rem)] leading-none text-[#f5f0e7]">
-                        Which one is better?
-                    </h2>
-                    <p className="m-0 text-sm text-[#f5f0e7]/65">
-                        {repairSubtitle(session)}
-                    </p>
-                </div>
-                <div className="flex flex-wrap gap-2 max-[720px]:gap-1.5 [&_button]:border-[#f5f0e7]/25 [&_button]:bg-transparent [&_button]:text-[#f5f0e7] [&_button:hover]:bg-[#f5f0e7]/10 [&_button:hover]:text-[#f5f0e7]">
+            <div className="flex flex-wrap items-start justify-end gap-[0.7rem] max-[720px]:gap-2 *:max-w-full *:min-w-0">
+                <div className="flex flex-wrap gap-2 max-[720px]:gap-1.5">
                     {session.canUndoLastMatch ? (
                         <Button
                             size="sm"
@@ -451,7 +436,7 @@ export function RepairRankPanel({
             {recovering ? (
                 <div className={STATUS_CLASS}>Reconnecting...</div>
             ) : null}
-            <div className="grid min-w-0 grid-cols-2 gap-5 mx-auto w-full max-w-[min(72rem,calc((100dvh-23rem)*1.6+1.25rem))] min-[721px]:max-w-[min(72rem,calc((100cqh-16rem)*1.6+1.25rem))] max-[720px]:max-w-[min(100%,calc((100dvh-19rem)*2+0.5rem))] max-[720px]:gap-2" data-testid="repair-choice-grid">
+            <MatchupGrid testId="repair-choice-grid">
                 {displayedEntries.map((entry) => (
                     <RepairMatchCard
                         disabled={controlsDisabled}
@@ -473,24 +458,9 @@ export function RepairRankPanel({
                         onSubmitRename={() => void submitRename(entry)}
                     />
                 ))}
-            </div>
+            </MatchupGrid>
         </section>
     );
-}
-
-function repairPhaseLabel(phase: RepairSessionView["phase"]) {
-    return phase === "checking" ? "Repair Check" : "Local Repair";
-}
-
-function repairSubtitle(session: RepairSessionView) {
-    const counts = `${session.comparisonCount} comparisons · ${session.repairCount} repairs`;
-    if (session.phase === "checking") {
-        return `Spot check · ${counts}`;
-    }
-
-    return session.strategy === "binary_reinsert"
-        ? `Re-placing entries · ${counts}`
-        : `Repairing placement · ${counts}`;
 }
 
 function isUnavailableRepairError(error: unknown) {
@@ -525,9 +495,6 @@ function RepairMatchCard({
         onSubmitRename();
     }
 
-    function stopActionEvent(event: { stopPropagation: () => void }) {
-        event.stopPropagation();
-    }
 
     if (isRenaming) {
         return (
@@ -561,7 +528,7 @@ function RepairMatchCard({
     return (
         <ContextMenu>
             <ContextMenuTrigger asChild>
-                <article className="group relative overflow-hidden rounded-xl border border-[#f5f0e7]/10 bg-card text-foreground shadow-sm transition-[transform,border-color,box-shadow] duration-150 hover:border-gold/70 motion-safe:hover:-translate-y-0.5 hover:shadow-floating" data-testid="repair-choice-card">
+                <article className="group relative overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-sm transition-[transform,border-color,box-shadow] duration-150 hover:border-gold/70 motion-safe:hover:-translate-y-0.5 hover:shadow-floating" data-testid="repair-choice-card">
                     <button
                         className="block w-full cursor-pointer text-left disabled:cursor-not-allowed disabled:opacity-55"
                         disabled={disabled}
@@ -569,33 +536,15 @@ function RepairMatchCard({
                         onClick={onChoose}
                     >
                         <RepairMatchPoster entry={entry} />
-                        <strong className="block truncate p-3 pr-11 font-[family-name:var(--app-font-display)] text-[1.05rem] font-normal max-[720px]:p-2 max-[720px]:pr-9 max-[720px]:text-[0.82rem]">{entry.name}</strong>
+                        <strong className="block truncate p-3 font-[family-name:var(--app-font-display)] text-[1.05rem] font-normal max-[720px]:p-2 max-[720px]:text-[0.82rem]">{entry.name}</strong>
                     </button>
-                    <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger asChild>
-                            <Button
-                                aria-label={`Actions for ${entry.name}`}
-                                className="absolute top-2 right-2 z-20 border-overlay-button-line bg-overlay-button text-overlay-button-ink transition-opacity duration-150 hover:bg-overlay-button focus-visible:opacity-100 max-[720px]:top-1.5 max-[720px]:right-1.5 min-[721px]:opacity-0 min-[721px]:group-hover:opacity-100 min-[721px]:data-[state=open]:opacity-100"
-                                disabled={disabled}
-                                size="icon-sm"
-                                type="button"
-                                variant="outline"
-                                onClick={stopActionEvent}
-                                onPointerDown={stopActionEvent}
-                            >
-                                <MoreVertical className="size-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem disabled={disabled} onSelect={onStartRename}>
-                                <Pencil />Rename
-                            </DropdownMenuItem>
-                            <DropdownMenuItem disabled={disabled} onSelect={onPickImage}>
-                                <ImageIcon />
-                                {hasStoredImage(entry.imageKey) ? "Change Image" : "Pick Image"}
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <MatchupEntryActions
+                        disabled={disabled}
+                        entryName={entry.name}
+                        hasImage={hasStoredImage(entry.imageKey)}
+                        onRename={onStartRename}
+                        onPickImage={onPickImage}
+                    />
                 </article>
             </ContextMenuTrigger>
             <ContextMenuContent>

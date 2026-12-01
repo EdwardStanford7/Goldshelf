@@ -4,7 +4,9 @@ import { BASE_URL } from "./constants";
 
 export const TEST_PASSWORD = "goldshelf-e2e-password";
 
-export const ACTIVE_RANKING_LABEL = /Binary Rank|Placement Check|Local Repair/;
+export function activeRanking(page: Page) {
+    return page.getByTestId("binary-rank-panel");
+}
 
 /**
  * Navigates and waits for React hydration (marked on <html> by the root

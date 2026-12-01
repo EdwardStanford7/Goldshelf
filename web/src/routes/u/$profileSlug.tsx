@@ -945,9 +945,7 @@ function PublicCategory({
                         <h2 className="min-w-0 truncate text-[clamp(1.5rem,3vw,2.1rem)] leading-none" id={`shelf-${category.id}`}>{category.name}</h2>
                         {showVisibility ? <CategoryVisibilityBadge isPublic={category.isPublic} visibility={category.visibility} profileIsPublic={profileIsPublic} /> : null}
                     </div>
-                    <p className="m-0 text-sm text-muted-foreground">
-                        {entries.length} {entries.length === 1 ? "entry" : "entries"}, ranked by head-to-head picks
-                    </p>
+
                 </div>
                 {onCopy ? (
                     <Button

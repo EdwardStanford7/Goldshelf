@@ -129,27 +129,13 @@ export function SignInForm({ authOptions }: { authOptions: AuthOptions }) {
     }
   }
 
-  const heading =
-    resetToken ?
-      {
-        eyebrow: 'Account Recovery',
-        title: 'Reset password',
-        description: 'Choose a new password to get back to your lists.',
-      }
-    : view === 'reset-request' ?
-      {
-        eyebrow: 'Account Recovery',
-        title: 'Reset password',
-        description: 'Enter your email and we will send a reset link.',
-      }
-    : {
-        eyebrow: 'Welcome Back',
-        title: 'Sign in',
-        description: 'Pick up where your rankings left off.',
-      };
+  const title = resetToken || view === 'reset-request' ? 'Reset password' : 'Sign in';
+  const description = !resetToken && view === 'reset-request'
+    ? 'Enter your email and we will send a reset link.'
+    : undefined;
 
   return (
-    <AuthLayout eyebrow={heading.eyebrow} title={heading.title} description={heading.description}>
+    <AuthLayout title={title} description={description}>
       {error ?
         <div className={STATUS_CLASS}>{error}</div>
       : null}

@@ -4,18 +4,16 @@ import type { ReactNode } from 'react';
 /*
  * The branded two-column shell shared by the sign-in and sign-up pages: the
  * Goldshelf hero panel on the left and a content column on the right whose
- * heading block (eyebrow / title / description) and body are supplied by the
+ * title, optional recovery instructions, and body are supplied by the
  * page rendering it.
  */
 export function AuthLayout({
-    eyebrow,
     title,
     description,
     children,
 }: {
-    eyebrow: string;
     title: string;
-    description: string;
+    description?: string;
     children: ReactNode;
 }) {
     return (
@@ -43,16 +41,13 @@ export function AuthLayout({
                     className="grid max-w-full min-w-0 content-center gap-[1.3rem] bg-card p-[clamp(1.5rem,4vw,3rem)]"
                 >
                     <div className="grid gap-2">
-                        <p className="m-0 text-xs font-semibold tracking-[0.14em] uppercase text-gold">
-                            {eyebrow}
-                        </p>
                         <h2
                             className="m-0 text-[clamp(2.25rem,5vw,3.7rem)] leading-[0.98] tracking-normal"
                             id="auth-heading"
                         >
                             {title}
                         </h2>
-                        <p className="m-0 text-muted-foreground">{description}</p>
+                        {description ? <p className="m-0 text-muted-foreground">{description}</p> : null}
                     </div>
 
                     {children}
