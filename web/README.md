@@ -149,13 +149,15 @@ Public image routes use `private, no-cache` and ETags: every reuse rechecks the 
 
 ### Existing-image WebP migration
 
+The production image conversion is complete. This is a one-time operator tool; it is not part of app startup, deployment, or scheduled maintenance. Do not rerun it to recover from a quota error.
+
 The operator tool uses Wrangler credentials and a local Playwright Chromium installation (`pnpm exec playwright install chromium`). Start with a read-only preview:
 
 ```sh
 pnpm images:webp --remote --limit 100 --report /tmp/goldshelf-webp-preview.json
 ```
 
-It reads PNG/JPEG objects, preserves their dimensions and transparency, and estimates WebP savings. WebP/AVIF and animated formats are skipped, as are corrupt images and conversions saving less than 5%. A preview never uploads images or updates database rows. Use `--after OBJECT_KEY` from the report's last row to inspect the next page.
+It reads PNG/JPEG objects, preserves their dimensions and transparency, and estimates WebP savings. WebP/AVIF and animated formats are skipped, as are corrupt images and conversions saving less than 5%. A preview never uploads images or updates database rows. Use the report's `lastKey` with `--after OBJECT_KEY` to inspect the next page.
 
 After reviewing the preview, explicitly apply a bounded batch:
 
@@ -166,3 +168,13 @@ pnpm images:webp --remote --apply --limit 100 --report /tmp/goldshelf-webp-appli
 Each replacement is content-addressed, uploaded, and checked before one atomic D1 batch switches references across entries, queue rows, and profile photos. The batch advances affected users' cache revisions and updates the latest valid Undo, including queued-image references. Active ranking/repair progress and matchup tokens are preserved. Concurrent edits reject that object's reference changes; rerun to retry. Original objects are retained and existing cleanup rules apply. No schema migration is required.
 
 Rerun the apply command to continue: converted objects are no longer selected. `--local` targets the local bindings instead; `--persist-to PATH` selects their Wrangler v3 storage directory. `--quality` defaults to 0.86. `--concurrency` defaults to 4 (maximum 8) and overlaps image transfers and encoding while keeping reference commits serial. Objects with no useful savings or unsupported/corrupt bytes remain candidates, so use `--after` to move beyond a page of skipped objects. Production conversion is an explicit operator action, separate from deploying the app.
+
+### Read budgets for bulk database tools
+
+The image tool now defaults to a **100,000-row read budget per invocation**, including discovery, reservations, reference changes, and trigger work reported by D1. Override explicitly with `--max-rows-read N`. Every run saves a JSON report in `.wrangler/` (or `--report PATH`) containing reads, writes, statement count, largest statement cost, and a safe `lastKey` cursor, including on failure. A threshold stop exits unsuccessfully so batch orchestration must stop too. Only resume after reviewing the report and the account's remaining daily allowance; repeated invocations still share that allowance.
+
+D1 reports row costs after execution: one statement or atomic batch can exceed the remaining budget, then further database requests are blocked. Database requests are serialized even when image encoding is concurrent. Missing cost metadata or a failed database request stops further requests rather than assuming zero cost. Already committed replacements remain recorded; incomplete images retain their original references and remain eligible when resuming. Never advance to the last row in a partial report: use `lastKey`, which stops before any incomplete/conflicted image.
+
+Future bulk tools should use `createReadBudgetDb` from `scripts/lib/d1-read-budget.mjs`, keep each query/batch bounded, and inspect a small local/preview run's `rows_read` before scaling up. Functional tests alone do not verify query cost. Keep query-plan regression tests for maintenance paths and inspect Cloudflare's read-only analytics with `pnpm exec wrangler d1 insights media-rating --time-period 1d --sort-by reads --sort-type sum --limit 20 --json`; this does not execute queries on D1.
+
+Migration `0040_entry_cleanup_reference_indexes.sql` adds child-reference indexes so deleting an expired entry can seek the relevant ranking/repair sessions instead of scanning their histories. Apply through the normal D1 migration command after quota recovery. It does not require rerunning the image conversion.

@@ -130,6 +130,15 @@ describe("database work and invariants", () => {
         expect(plan.some((row) => String(row.detail).includes("idx_user_stored_image"))).toBe(true);
     });
 
+    it("uses child-reference indexes when permanently deleting an entry", () => {
+        const f = fixture(); addEntries(f, 1);
+        const plan = f.sqlite.prepare(`EXPLAIN QUERY PLAN DELETE FROM entries
+          WHERE id=? AND status='deleted' AND updated_at<?`).all("e0", 99).map((r) => String(r.detail));
+        expect(plan.some((line) => /SCAN (?:ranking_sessions|repair_sessions)/.test(line))).toBe(false);
+        for (const index of ["idx_ranking_sessions_subject_entry", "idx_repair_sessions_entry_a", "idx_repair_sessions_entry_b"])
+            expect(plan.some((line) => line.includes(index))).toBe(true);
+    });
+
     it("prunes only obsolete closed payloads, preserving valid Undo and recovery metadata", async () => {
         const f = fixture(); addEntries(f, 1);
         f.sqlite.exec("INSERT INTO user_data_versions VALUES('user',7)");
