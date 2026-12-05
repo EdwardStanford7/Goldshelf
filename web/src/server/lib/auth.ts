@@ -1,3 +1,4 @@
+import { getRequest } from "@tanstack/react-start/server";
 import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
 import { defaultAc, userAc } from "better-auth/plugins/admin/access";
@@ -104,7 +105,7 @@ function escapeHtml(value: string) {
     })[character] ?? character);
 }
 
-export const auth = betterAuth({
+const createAuth = () => betterAuth({
     appName: "Goldshelf",
     database: env.DB,
     secret: env.BETTER_AUTH_SECRET,
@@ -159,6 +160,10 @@ export const auth = betterAuth({
         }
     },
     advanced: {
+        // Deployment migrations and auth integration tests validate our schema.
+        // Per-request instances must not run background schema scans after the
+        // response finishes or repeat introspection on every image/API request.
+        database: { validateSchema: false },
         ipAddress: {
             ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"]
         },
@@ -175,4 +180,26 @@ export const auth = betterAuth({
         }),
         tanstackStartCookies()
     ]
+});
+
+// Better Auth retains an asynchronous initialization context. Never let that
+// promise outlive its owning Worker request; anonymous requests need no instance.
+const requestAuth = new WeakMap<Request, ReturnType<typeof createAuth>>();
+function currentAuth() {
+    const request = getRequest();
+    let instance = requestAuth.get(request);
+    if (!instance) {
+        instance = createAuth();
+        requestAuth.set(request, instance);
+    }
+    return instance;
+}
+
+// Preserve the existing typed API while resolving it lazily within the request.
+export const auth = new Proxy({} as ReturnType<typeof createAuth>, {
+    get(_target, property) {
+        const instance = currentAuth();
+        const value = Reflect.get(instance, property);
+        return typeof value === "function" ? value.bind(instance) : value;
+    }
 });

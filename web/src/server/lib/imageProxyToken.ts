@@ -11,7 +11,8 @@ interface ImageProxyTokenPayload {
     expiresAt: number;
 }
 
-const signingKeys = new Map<string, Promise<CryptoKey>>();
+// Cache completed keys only; in-flight promises belong to a Worker request.
+const signingKeys = new Map<string, CryptoKey>();
 
 function toBase64Url(bytes: Uint8Array) {
     let binary = "";
@@ -37,7 +38,7 @@ function fromBase64Url(value: string) {
 async function signingKey(secret: string) {
     let key = signingKeys.get(secret);
     if (!key) {
-        key = crypto.subtle.importKey(
+        key = await crypto.subtle.importKey(
             "raw",
             new TextEncoder().encode(secret),
             { name: "HMAC", hash: "SHA-256" },
